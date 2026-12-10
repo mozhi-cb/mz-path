@@ -1,0 +1,443 @@
+# mz_path — POSIX-style path manipulation utilities for Mozhi.
+#
+# Pure lexical operations on path strings: no filesystem access, no I/O.
+# Every public function validates its arguments first and returns
+# { ok: false, error: "<fn>: <message>" } for invalid input (a non-string or
+# empty path); on success it returns the value documented per function.
+
+pub fn join(...parts) {
+    let segs = []
+    let i = 0
+    while i < len(parts) {
+        let p = parts[i]
+        if typeof(p) != "string" {
+            return { ok: false, error: "join: part " + string(i) + " must be a string, got " + typeof(p) }
+        }
+        if p != "" {
+            segs.push(p)
+        }
+        i += 1
+    }
+    if len(segs) == 0 {
+        return ""
+    }
+    let out = segs[0]
+    let left = ""
+    let right = ""
+    let l_end = false
+    let r_start = false
+    i = 1
+    while i < len(segs) {
+        left = out
+        right = segs[i]
+        l_end = left.slice(len(left) - 1, len(left)) == "/"
+        r_start = right.slice(0, 1) == "/"
+        if l_end and r_start {
+            let t = left
+            while len(t) > 1 and t.slice(len(t) - 1, len(t)) == "/" {
+                t = t.slice(0, len(t) - 1)
+            }
+            let r = right
+            while len(r) > 0 and r.slice(0, 1) == "/" {
+                r = r.slice(1, len(r))
+            }
+            if t == "/" {
+                out = "/" + r
+            } else {
+                out = t + "/" + r
+            }
+        } else if l_end {
+            out = left + right
+        } else if r_start {
+            out = left + right
+        } else {
+            out = left + "/" + right
+        }
+        i += 1
+    }
+    return out
+}
+
+pub fn stem(p) {
+    if typeof(p) != "string" {
+        return { ok: false, error: "stem: path must be a string, got " + typeof(p) }
+    }
+    if p == "" {
+        return { ok: false, error: "stem: path must not be empty" }
+    }
+    let t = p
+    while len(t) > 1 and t.slice(len(t) - 1, len(t)) == "/" {
+        t = t.slice(0, len(t) - 1)
+    }
+    if t == "/" {
+        return ""
+    }
+    let slash = -1
+    let dot = -1
+    let i = 0
+    while i < len(t) {
+        let c = t.slice(i, i + 1)
+        if c == "/" {
+            slash = i
+        } else if c == "." {
+            dot = i
+        }
+        i += 1
+    }
+    if dot > slash + 1 {
+        return t.slice(slash + 1, dot)
+    }
+    return t.slice(slash + 1, len(t))
+}
+
+pub fn dir_name(p) {
+    if typeof(p) != "string" {
+        return { ok: false, error: "dir_name: path must be a string, got " + typeof(p) }
+    }
+    if p == "" {
+        return { ok: false, error: "dir_name: path must not be empty" }
+    }
+    let t = p
+    while len(t) > 1 and t.slice(len(t) - 1, len(t)) == "/" {
+        t = t.slice(0, len(t) - 1)
+    }
+    if t == "/" {
+        return "/"
+    }
+    let slash = -1
+    let i = 0
+    while i < len(t) {
+        if t.slice(i, i + 1) == "/" {
+            slash = i
+        }
+        i += 1
+    }
+    if slash == -1 {
+        return "."
+    }
+    if slash == 0 {
+        return "/"
+    }
+    return t.slice(0, slash)
+}
+
+pub fn base_name(p) {
+    if typeof(p) != "string" {
+        return { ok: false, error: "base_name: path must be a string, got " + typeof(p) }
+    }
+    if p == "" {
+        return { ok: false, error: "base_name: path must not be empty" }
+    }
+    let t = p
+    while len(t) > 1 and t.slice(len(t) - 1, len(t)) == "/" {
+        t = t.slice(0, len(t) - 1)
+    }
+    if t == "/" {
+        return "/"
+    }
+    let slash = -1
+    let i = 0
+    while i < len(t) {
+        if t.slice(i, i + 1) == "/" {
+            slash = i
+        }
+        i += 1
+    }
+    if slash == -1 {
+        return t
+    }
+    return t.slice(slash + 1, len(t))
+}
+
+pub fn extension(p) {
+    if typeof(p) != "string" {
+        return { ok: false, error: "extension: path must be a string, got " + typeof(p) }
+    }
+    if p == "" {
+        return { ok: false, error: "extension: path must not be empty" }
+    }
+    let t = p
+    while len(t) > 1 and t.slice(len(t) - 1, len(t)) == "/" {
+        t = t.slice(0, len(t) - 1)
+    }
+    if t == "/" {
+        return ""
+    }
+    let slash = -1
+    let dot = -1
+    let i = 0
+    while i < len(t) {
+        let c = t.slice(i, i + 1)
+        if c == "/" {
+            slash = i
+        } else if c == "." {
+            dot = i
+        }
+        i += 1
+    }
+    if dot > slash + 1 {
+        return t.slice(dot + 1, len(t))
+    }
+    return ""
+}
+
+pub fn is_hidden(p) {
+    if typeof(p) != "string" {
+        return { ok: false, error: "is_hidden: path must be a string, got " + typeof(p) }
+    }
+    if p == "" {
+        return { ok: false, error: "is_hidden: path must not be empty" }
+    }
+    let t = p
+    while len(t) > 1 and t.slice(len(t) - 1, len(t)) == "/" {
+        t = t.slice(0, len(t) - 1)
+    }
+    if t == "/" {
+        return false
+    }
+    let slash = -1
+    let i = 0
+    while i < len(t) {
+        if t.slice(i, i + 1) == "/" {
+            slash = i
+        }
+        i += 1
+    }
+    let base = t
+    if slash >= 0 {
+        base = t.slice(slash + 1, len(t))
+    }
+    return base.slice(0, 1) == "."
+}
+
+pub fn normalize(p) {
+    if typeof(p) != "string" {
+        return { ok: false, error: "normalize: path must be a string, got " + typeof(p) }
+    }
+    if p == "" {
+        return { ok: false, error: "normalize: path must not be empty" }
+    }
+    let abs = p.slice(0, 1) == "/"
+    let raw = p.split("/")
+    let stack = []
+    for seg in raw {
+        if seg == "" or seg == "." {
+            continue
+        }
+        if seg == ".." {
+            if len(stack) > 0 {
+                if stack[len(stack) - 1] == ".." {
+                    if not abs {
+                        stack.push("..")
+                    }
+                } else {
+                    stack.pop()
+                }
+            } else {
+                if not abs {
+                    stack.push("..")
+                }
+            }
+        } else {
+            stack.push(seg)
+        }
+    }
+    if len(stack) == 0 {
+        if abs {
+            return "/"
+        }
+        return "."
+    }
+    let out = stack[0]
+    let i = 1
+    while i < len(stack) {
+        out = out + "/" + stack[i]
+        i += 1
+    }
+    if abs {
+        return "/" + out
+    }
+    return out
+}
+
+pub fn split_path(p) {
+    if typeof(p) != "string" {
+        return { ok: false, error: "split_path: path must be a string, got " + typeof(p) }
+    }
+    if p == "" {
+        return { ok: false, error: "split_path: path must not be empty" }
+    }
+    let out = []
+    if p.slice(0, 1) == "/" {
+        out.push("/")
+    }
+    let raw = p.split("/")
+    for seg in raw {
+        if seg != "" {
+            out.push(seg)
+        }
+    }
+    return out
+}
+
+pub fn is_absolute(p) {
+    if typeof(p) != "string" {
+        return { ok: false, error: "is_absolute: path must be a string, got " + typeof(p) }
+    }
+    if p == "" {
+        return { ok: false, error: "is_absolute: path must not be empty" }
+    }
+    return p.slice(0, 1) == "/"
+}
+
+pub fn tilde_expand(p) {
+    if typeof(p) != "string" {
+        return { ok: false, error: "tilde_expand: path must be a string, got " + typeof(p) }
+    }
+    if p == "" {
+        return { ok: false, error: "tilde_expand: path must not be empty" }
+    }
+    let home = env("HOME")
+    if p == "~" {
+        if home == null {
+            return { ok: false, error: "tilde_expand: HOME environment variable is not set" }
+        }
+        return home
+    }
+    if p.slice(0, 2) == "~/" {
+        if home == null {
+            return { ok: false, error: "tilde_expand: HOME environment variable is not set" }
+        }
+        return home + p.slice(1, len(p))
+    }
+    if p.slice(0, 1) == "~" {
+        return { ok: false, error: "tilde_expand: '~user' paths are not supported: " + p }
+    }
+    return p
+}
+
+pub fn relative_path(from, to) {
+    if typeof(from) != "string" {
+        return { ok: false, error: "relative_path: from must be a string, got " + typeof(from) }
+    }
+    if typeof(to) != "string" {
+        return { ok: false, error: "relative_path: to must be a string, got " + typeof(to) }
+    }
+    if from == "" {
+        return { ok: false, error: "relative_path: from must not be empty" }
+    }
+    if to == "" {
+        return { ok: false, error: "relative_path: to must not be empty" }
+    }
+    let nf = normalize(from)
+    let nt = normalize(to)
+    let f_abs = nf.slice(0, 1) == "/"
+    let t_abs = nt.slice(0, 1) == "/"
+    if f_abs != t_abs {
+        return { ok: false, error: "relative_path: from and to must both be absolute or both relative" }
+    }
+    let fbody = nf
+    if f_abs {
+        fbody = nf.slice(1, len(nf))
+    }
+    let tbody = nt
+    if t_abs {
+        tbody = nt.slice(1, len(nt))
+    }
+    let fparts = []
+    for seg in fbody.split("/") {
+        if seg != "" {
+            fparts.push(seg)
+        }
+    }
+    let tparts = []
+    for seg in tbody.split("/") {
+        if seg != "" {
+            tparts.push(seg)
+        }
+    }
+    let k = 0
+    while k < len(fparts) and k < len(tparts) and fparts[k] == tparts[k] {
+        k += 1
+    }
+    let outp = []
+    let ups = len(fparts) - k
+    let u = 0
+    while u < ups {
+        outp.push("..")
+        u += 1
+    }
+    let j = k
+    while j < len(tparts) {
+        outp.push(tparts[j])
+        j += 1
+    }
+    if len(outp) == 0 {
+        return { ok: true, value: "." }
+    }
+    let out = outp[0]
+    let i = 1
+    while i < len(outp) {
+        out = out + "/" + outp[i]
+        i += 1
+    }
+    return { ok: true, value: out }
+}
+
+pub fn with_extension(p, ext) {
+    if typeof(p) != "string" {
+        return { ok: false, error: "with_extension: path must be a string, got " + typeof(p) }
+    }
+    if p == "" {
+        return { ok: false, error: "with_extension: path must not be empty" }
+    }
+    if typeof(ext) != "string" {
+        return { ok: false, error: "with_extension: ext must be a string, got " + typeof(ext) }
+    }
+    if ext == "." {
+        return { ok: false, error: "with_extension: ext must not be a bare dot" }
+    }
+    let ei = 0
+    while ei < len(ext) {
+        if ext.slice(ei, ei + 1) == "/" {
+            return { ok: false, error: "with_extension: ext must not contain a slash: " + ext }
+        }
+        ei += 1
+    }
+    let base = base_name(p)
+    let old = extension(p)
+    let base_stem = base
+    if old != "" {
+        base_stem = base.slice(0, len(base) - len(old) - 1)
+    } else {
+        while len(base_stem) > 1 and base_stem.slice(len(base_stem) - 1, len(base_stem)) == "." {
+            base_stem = base_stem.slice(0, len(base_stem) - 1)
+        }
+    }
+    let t = p
+    while len(t) > 1 and t.slice(len(t) - 1, len(t)) == "/" {
+        t = t.slice(0, len(t) - 1)
+    }
+    if t == "/" {
+        return { ok: false, error: "with_extension: path has no file name: " + p }
+    }
+    let last = -1
+    let li = 0
+    while li < len(t) {
+        if t.slice(li, li + 1) == "/" {
+            last = li
+        }
+        li += 1
+    }
+    let dir = ""
+    if last >= 0 {
+        dir = t.slice(0, last + 1)
+    }
+    let new_ext = ext
+    if ext != "" {
+        if ext.slice(0, 1) != "." {
+            new_ext = "." + ext
+        }
+    }
+    return dir + base_stem + new_ext
+}

@@ -1,0 +1,101 @@
+import mz_path
+
+# --- join ---
+assert_eq(mz_path.join("a", "b", "c"), "a/b/c", "join basic")
+assert_eq(mz_path.join("a/", "/b"), "a/b", "join collapses boundary slashes")
+assert_eq(mz_path.join("/", "etc"), "/etc", "join keeps root")
+assert_eq(mz_path.join("a", "", "b"), "a/b", "join skips empty parts")
+assert_eq(mz_path.join(), "", "join with no parts")
+assert_eq(mz_path.join("single"), "single", "join single part")
+assert(typeof(mz_path.join("a", 5)) == "map", "join rejects non-string part")
+assert_eq(mz_path.join("a", 5).ok, false, "join error flag on non-string")
+
+# --- stem ---
+assert_eq(mz_path.stem("a/b/c.txt"), "c", "stem basic")
+assert_eq(mz_path.stem("archive.tar.gz"), "archive.tar", "stem keeps earlier dots")
+assert_eq(mz_path.stem("noext"), "noext", "stem without extension")
+assert_eq(mz_path.stem(".hidden"), ".hidden", "stem dotfile has no extension")
+assert_eq(mz_path.stem("/a/b/"), "b", "stem strips trailing slash")
+assert(typeof(mz_path.stem("")) == "map", "stem rejects empty path")
+
+# --- dir_name ---
+assert_eq(mz_path.dir_name("/a/b/c.txt"), "/a/b", "dir_name basic")
+assert_eq(mz_path.dir_name("file.txt"), ".", "dir_name bare file")
+assert_eq(mz_path.dir_name("/a"), "/", "dir_name of root child")
+assert_eq(mz_path.dir_name("/"), "/", "dir_name of root")
+assert_eq(mz_path.dir_name("a/b/"), "a", "dir_name trailing slash")
+assert(typeof(mz_path.dir_name(7)) == "map", "dir_name rejects non-string")
+
+# --- base_name ---
+assert_eq(mz_path.base_name("/a/b/c.txt"), "c.txt", "base_name basic")
+assert_eq(mz_path.base_name("c.txt"), "c.txt", "base_name bare file")
+assert_eq(mz_path.base_name("/a/b/"), "b", "base_name strips trailing slash")
+assert_eq(mz_path.base_name("/"), "/", "base_name of root")
+
+# --- extension ---
+assert_eq(mz_path.extension("a.txt"), "txt", "extension basic")
+assert_eq(mz_path.extension("archive.tar.gz"), "gz", "extension last dot")
+assert_eq(mz_path.extension("noext"), "", "extension none")
+assert_eq(mz_path.extension(".hidden"), "", "extension dotfile")
+assert_eq(mz_path.extension("a.b/c"), "", "extension only counts final component")
+assert(typeof(mz_path.extension("")) == "map", "extension rejects empty path")
+
+# --- is_hidden ---
+assert_eq(mz_path.is_hidden(".git"), true, "is_hidden dot name")
+assert_eq(mz_path.is_hidden("/repo/.env"), true, "is_hidden nested")
+assert_eq(mz_path.is_hidden("foo.txt"), false, "is_hidden plain name")
+assert_eq(mz_path.is_hidden("/a/b"), false, "is_hidden checks final component")
+
+# --- normalize ---
+assert_eq(mz_path.normalize("a/./b"), "a/b", "normalize removes dot segment")
+assert_eq(mz_path.normalize("a/../b"), "b", "normalize applies dotdot")
+assert_eq(mz_path.normalize("/a/../../b"), "/b", "normalize root absorbs dotdot")
+assert_eq(mz_path.normalize("../x"), "../x", "normalize keeps leading dotdot")
+assert_eq(mz_path.normalize("//a//b/"), "/a/b", "normalize collapses slashes")
+assert_eq(mz_path.normalize("/"), "/", "normalize root")
+assert_eq(mz_path.normalize("a/.."), ".", "normalize to dot")
+assert_eq(mz_path.normalize("./a"), "a", "normalize leading dot")
+
+# --- split_path ---
+assert_eq(string(mz_path.split_path("/a/b")), string(["/", "a", "b"]), "split_path absolute")
+assert_eq(string(mz_path.split_path("a/b")), string(["a", "b"]), "split_path relative")
+assert_eq(string(mz_path.split_path("/")), string(["/"]), "split_path root")
+assert_eq(string(mz_path.split_path("a//b/")), string(["a", "b"]), "split_path skips empty segments")
+assert_eq(string(mz_path.split_path("./x")), string([".", "x"]), "split_path keeps dot segments")
+assert(typeof(mz_path.split_path("")) == "map", "split_path rejects empty path")
+
+# --- is_absolute ---
+assert_eq(mz_path.is_absolute("/x"), true, "is_absolute true")
+assert_eq(mz_path.is_absolute("x/y"), false, "is_absolute false")
+assert(typeof(mz_path.is_absolute("")) == "map", "is_absolute rejects empty")
+
+# --- tilde_expand ---
+let home = env("HOME")
+assert(home != null, "HOME must be set in the test environment")
+assert_eq(mz_path.tilde_expand("~"), home, "tilde_expand bare tilde")
+assert_eq(mz_path.tilde_expand("~/docs"), home + "/docs", "tilde_expand tilde slash")
+assert_eq(mz_path.tilde_expand("a/~b"), "a/~b", "tilde_expand passes non-leading tilde through")
+assert(typeof(mz_path.tilde_expand("~root")) == "map", "tilde_expand rejects ~user form")
+
+# --- relative_path ---
+assert_eq(mz_path.relative_path("/a/b", "/a/b/c/d").value, "c/d", "relative_path down")
+assert_eq(mz_path.relative_path("/a/b/c/d", "/a/b").value, "../..", "relative_path up")
+assert_eq(mz_path.relative_path("a/b", "a/b").value, ".", "relative_path same")
+assert_eq(mz_path.relative_path("/a", "/b").value, "../b", "relative_path sibling")
+assert_eq(mz_path.relative_path("/", "/a/b").value, "a/b", "relative_path from root")
+assert_eq(mz_path.relative_path("../a", "../b").value, "../b", "relative_path leading dotdot")
+assert(typeof(mz_path.relative_path("/a", "b")) == "map", "relative_path rejects mixed abs/rel")
+assert_eq(mz_path.relative_path("/a", "b").ok, false, "relative_path error flag")
+
+# --- with_extension ---
+assert_eq(mz_path.with_extension("a.txt", "md"), "a.md", "with_extension replace")
+assert_eq(mz_path.with_extension("a.txt", ""), "a", "with_extension removes extension")
+assert_eq(mz_path.with_extension("noext", "md"), "noext.md", "with_extension adds extension")
+assert_eq(mz_path.with_extension("/x/y/a.tar.gz", "zip"), "/x/y/a.tar.zip", "with_extension uses last dot")
+assert_eq(mz_path.with_extension(".hidden", "md"), ".hidden.md", "with_extension on dotfile")
+assert_eq(mz_path.with_extension("a.b/c.txt", "md"), "a.b/c.md", "with_extension keeps dir")
+assert_eq(mz_path.with_extension("a", ".tar.gz"), "a.tar.gz", "with_extension keeps explicit dot")
+assert(typeof(mz_path.with_extension("a.txt", "x/y")) == "map", "with_extension rejects slash in ext")
+assert(typeof(mz_path.with_extension("a.txt", ".")) == "map", "with_extension rejects bare dot")
+
+echo("mz_path: all tests passed")

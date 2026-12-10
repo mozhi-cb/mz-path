@@ -1,0 +1,23 @@
+import mz_path
+
+echo("join:           " + mz_path.join("docs", "notes", "todo.txt"))
+echo("dir_name:       " + mz_path.dir_name("/home/mira/notes/todo.txt"))
+echo("base_name:      " + mz_path.base_name("/home/mira/notes/todo.txt"))
+echo("stem:           " + mz_path.stem("report.final.pdf"))
+echo("extension:      " + mz_path.extension("report.final.pdf"))
+echo("normalize:      " + mz_path.normalize("docs/./img/../notes"))
+echo("split_path:     " + string(mz_path.split_path("/srv/data/file.txt")))
+echo("is_absolute:    " + string(mz_path.is_absolute("/tmp/x")))
+echo("is_relative:    " + string(mz_path.is_absolute("tmp/x")))
+echo("is_hidden:      " + string(mz_path.is_hidden("/repo/.env")))
+let home = env("HOME")
+if home != null {
+    echo("tilde_expand:   " + mz_path.tilde_expand("~/notes"))
+}
+let rel = mz_path.relative_path("/a/b/c", "/a/x/y")
+if typeof(rel) == "map" {
+    if rel.ok {
+        echo("relative_path:  " + rel.value)
+    }
+}
+echo("with_extension: " + mz_path.with_extension("archive.tar.gz", "zip"))
